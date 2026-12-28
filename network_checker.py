@@ -1,68 +1,56 @@
 import socket
-import urllib.request
-import urllib.error
+import subprocess
+import platform
 
-def cek_koneksi_internet(timeout=3):
+
+def cek_koneksi_socket(host="8.8.8.8", port=53, timeout=3):
     """
-    Memeriksa apakah perangkat terhubung ke internet.
-    Mengembalikan True jika ONLINE, False jika OFFLINE.
+    Memeriksa koneksi internet/host menggunakan socket.
+    Default mengecek DNS Google (8.8.8.8 port 53).
     """
     try:
-        # Coba akses Google DNS (sangat andal untuk cek internet)
-        urllib.request.urlopen("https://www.google.com", timeout=timeout)
+        socket.setdefaulttimeout(timeout)
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            s.connect((host, port))
         return True
-    except (urllib.error.URLError, socket.timeout, OSError):
+    except socket.error:
         return False
 
 
-def cek_koneksi_host(host, port=80, timeout=3):
+def cek_ping(target, timeout=2):
     """
-    Memeriksa koneksi ke IP atau hostname tertentu.
-    
-    Parameter:
-        host  : alamat IP (contoh: "8.8.8.8") atau hostname (contoh: "google.com")
-        port  : port yang ingin dicek (default 80)
-        timeout: waktu tunggu dalam detik
-    
-    Mengembalikan True jika bisa terhubung, False jika tidak.
+    Memeriksa koneksi ke IP atau hostname tertentu menggunakan perintah ping sistem.
     """
+    param = "-n" if platform.system().lower() == "windows" else "-c"
+    timeout_param = "-w" if platform.system().lower() == "windows" else "-W"
+    timeout_val = str(timeout * 1000) if platform.system().lower() == "windows" else str(timeout)
+
+    command = ["ping", param, "1", timeout_param, timeout_val, target]
+
     try:
-        # Buat socket TCP
-        sock = socket.create_connection((host, port), timeout=timeout)
-        sock.close()
-        return True
-    except (socket.timeout, socket.gaierror, ConnectionRefusedError, OSError):
+        result = subprocess.run(
+            command,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL
+        )
+        return result.returncode == 0
+    except Exception:
         return False
 
 
-def tampilkan_status(online: bool) -> str:
-    """Mengubah boolean menjadi status teks."""
-    return "ONLINE" if online else "OFFLINE"
+def cek_status_target(target):
+    """Mengembalikan string 'ONLINE' atau 'OFFLINE' untuk target tertentu."""
+    return "ONLINE" if cek_ping(target) else "OFFLINE"
 
 
-# ==================== PROGRAM UTAMA ====================
 if __name__ == "__main__":
-    print("=" * 45)
-    print("     PENGECEK KONEKSI INTERNET & HOST")
-    print("=" * 45)
+    print("=== NETWORK CHECKER ===")
+    status_internet = "ONLINE" if cek_koneksi_socket() else "OFFLINE"
+    print(f"Status Koneksi Internet : {status_internet}")
 
-    # 1. Cek koneksi internet
-    status_internet = cek_koneksi_internet()
-    print(f"\n[1] Status Koneksi Internet : {tampilkan_status(status_internet)}")
-
-    # 2. Cek ke beberapa host / IP
-    daftar_host = [
-        ("8.8.8.8", 53),          # Google DNS
-        ("1.1.1.1", 53),          # Cloudflare DNS
-        ("google.com", 80),
-        ("github.com", 443),
-        ("192.168.1.1", 80),      # Biasanya router lokal
-    ]
-
-    print("\n[2] Status Koneksi ke Host/IP:")
-    print("-" * 45)
-    for host, port in daftar_host:
-        status = cek_koneksi_host(host, port)
-        print(f"  {host:<20} → {tampilkan_status(status)}")
-
-    print("\n" + "=" * 45)
+    target = input("Masukkan IP atau hostname (contoh: google.com / 8.8.8.8): ").strip()
+    if target:
+        status_target = cek_status_target(target)
+        print(f"Status Target ({target}) : {status_target}")
+    else:
+        print("Target tidak boleh kosong.")
