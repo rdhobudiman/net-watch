@@ -41,3 +41,4 @@ def simpan_ringkasan_txt(filename, target, total_cek, sukses, gagal, riwayat):
         file.write("\n--- Riwayat Pengecekan ---\n")
         for baris in riwayat:
             file.write(baris + "\n")
+            
