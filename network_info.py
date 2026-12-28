@@ -8,16 +8,12 @@ def get_hostname():
 
 
 def get_local_ip():
-    """
-    Mengambil alamat IP lokal utama yang terhubung ke jaringan.
-    """
+    """Mengambil alamat IP lokal utama yang terhubung ke jaringan."""
     try:
-        # Membuat socket UDP tanpa benar-benar mengirim data
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
             s.connect(("8.8.8.8", 80))
             return s.getsockname()[0]
     except Exception:
-        # Fallback jika tidak ada koneksi keluar
         try:
             return socket.gethostbyname(socket.gethostname())
         except Exception:
