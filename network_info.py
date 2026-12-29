@@ -46,3 +46,4 @@ def tampilkan_info_jaringan():
 
 if __name__ == "__main__":
     tampilkan_info_jaringan()
+    
