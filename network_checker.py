@@ -1,84 +1,79 @@
-"""Fitur 1 - Network Checker"""
-import platform
 import socket
 import subprocess
+import platform
+import re
+import time
 
 
-def cek_internet(timeout=3):
-    """ONLINE jika salah satu server DNS publik bisa dihubungi."""
-    for server in ("1.1.1.1", "8.8.8.8"):
-        try:
-            with socket.create_connection((server, 53), timeout=timeout):
-                return True
-        except OSError:
-            pass
-    return False
+class Warna:
+    CYAN = "\033[96m"
+    BIRU = "\033[94m"
+    HIJAU = "\033[92m"
+    MERAH = "\033[91m"
+    KUNING = "\033[93m"
+    ABU = "\033[90m"
+    PUTIH = "\033[97m"
+    TEBAL = "\033[1m"
+    RESET = "\033[0m"
 
 
-def ping(host, timeout=2):
-    sistem = platform.system()
-    if sistem == "Windows":
-        perintah = ["ping", "-n", "1", "-w", str(timeout * 1000)]
-        if ":" not in host:
-            perintah.append("-4")
-    elif sistem == "Darwin":
-        perintah = ["ping", "-c", "1", "-W", str(timeout * 1000)]
-    else:
-        perintah = ["ping", "-c", "1", "-W", str(timeout)]
+def animasi_cek(pesan="Memeriksa koneksi", durasi=0.8):
+    frames = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"]
+    akhir = time.time() + durasi
+    i = 0
+    while time.time() < akhir:
+        frame = frames[i % len(frames)]
+        print(f"\r{Warna.CYAN}{frame}{Warna.RESET} {Warna.KUNING}{pesan}...{Warna.RESET}", end="", flush=True)
+        time.sleep(0.08)
+        i += 1
+    print("\r" + " " * (len(pesan) + 12) + "\r", end="", flush=True)
+
+
+def cek_koneksi_socket(host="8.8.8.8", port=53, timeout=3):
     try:
-        hasil = subprocess.run(perintah + [host], capture_output=True,
-                               text=True, errors="ignore", timeout=timeout + 5)
-    except (OSError, subprocess.TimeoutExpired):
-        return False
-    if hasil.returncode != 0:
-        return False
-    # Windows bisa sukses walau "Destination host unreachable"
-    if sistem == "Windows" and ":" not in host:
-        return "TTL=" in hasil.stdout.upper()
-    return True
-
-
-def cek_host(host):
-    """Coba ping; jika gagal (ping sering diblokir), coba port 443 dan 80."""
-    host = host.strip()
-    if not host or host.startswith("-") or " " in host:
-        return False
-    if ping(host):
+        socket.setdefaulttimeout(timeout)
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            s.connect((host, port))
         return True
-    for port in (443, 80):
-        try:
-            with socket.create_connection((host, port), timeout=2):
-                return True
-        except (OSError, UnicodeError):
-            pass
-    return False
+    except socket.error:
+        return False
 
 
-def status(berhasil):
-    return "ONLINE" if berhasil else "OFFLINE"
+def cek_ping_detail(target, timeout=2):
+    """Mengembalikan tuple (status, latency_ms)."""
+    is_win = platform.system().lower() == "windows"
+    param = "-n" if is_win else "-c"
+    timeout_param = "-w" if is_win else "-W"
+    timeout_val = str(timeout * 1000) if is_win else str(timeout)
 
+    command = ["ping", param, "1", timeout_param, timeout_val, target]
 
-def menu():
-    while True:
-        print("\n--- NETWORK CHECKER ---")
-        print("1. Cek koneksi internet")
-        print("2. Cek IP / hostname")
-        print("0. Kembali")
-        pilih = input("Pilih: ").strip()
-        if pilih == "1":
-            print("Status internet:", status(cek_internet()))
-        elif pilih == "2":
-            host = input("Masukkan IP/hostname: ").strip()
-            if host:
-                print(f"{host}: {status(cek_host(host))}")
-        elif pilih == "0":
-            return
-        else:
-            print("Pilihan tidak valid.")
-
-
-if __name__ == "__main__":
     try:
-        menu()
-    except (KeyboardInterrupt, EOFError):
-        print("\nSelesai."
+        result = subprocess.run(
+            command,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True
+        )
+        if result.returncode == 0:
+            match = re.search(r"time[=<]\s*([\d.]+)\s*ms", result.stdout, re.IGNORECASE)
+            latency = float(match.group(1)) if match else 0.0
+            return "ONLINE", round(latency, 1)
+        return "OFFLINE", None
+    except Exception:
+        return "OFFLINE", None
+
+
+def cek_status_target(target):
+    status, _ = cek_ping_detail(target)
+    return status
+
+
+def label_kualitas(latency):
+    if latency is None:
+        return f"{Warna.MERAH}✖ TERPUTUS{Warna.RESET}"
+    if latency < 50:
+        return f"{Warna.HIJAU}⚡ CEPAT ({latency} ms){Warna.RESET}"
+    if latency < 150:
+        return f"{Warna.KUNING}● SEDANG ({latency} ms){Warna.RESET}"
+    return f"{Warna.MERAH}▲ LAMBAT ({latency} ms){Warna.RESET}"
