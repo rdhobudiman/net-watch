@@ -1,49 +1,48 @@
 import socket
 import platform
+from network_checker import Warna
 
 
 def get_hostname():
-    """Mengambil nama perangkat (hostname)."""
     return socket.gethostname()
 
 
 def get_local_ip():
-    """Mengambil alamat IP lokal utama yang terhubung ke jaringan."""
     try:
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
             s.connect(("8.8.8.8", 80))
             return s.getsockname()[0]
     except Exception:
-        try:
-            return socket.gethostbyname(socket.gethostname())
-        except Exception:
-            return "127.0.0.1"
-
-
-def get_all_ips(hostname):
-    """Mengambil daftar alamat IP yang terasosiasi dengan hostname."""
-    try:
-        _, _, ip_list = socket.gethostbyname_ex(hostname)
-        return ip_list
-    except Exception:
-        return []
+        return "127.0.0.1"
 
 
 def tampilkan_info_jaringan():
     hostname = get_hostname()
-    local_ip = get_local_ip()
-    all_ips = get_all_ips(hostname)
-    os_info = f"{platform.system()} {platform.release()}"
     fqdn = socket.getfqdn()
+    local_ip = get_local_ip()
+    os_info = f"{platform.system()} {platform.release()}"
 
-    print("=== NETWORK INFORMATION ===")
-    print(f"Hostname / Nama Perangkat : {hostname}")
-    print(f"FQDN                      : {fqdn}")
-    print(f"Alamat IP Lokal Utama     : {local_ip}")
-    print(f"Daftar IP Terdeteksi      : {', '.join(all_ips) if all_ips else '-'}")
-    print(f"Sistem Operasi            : {os_info}")
+    data = [
+        ("Hostname", hostname),
+        ("FQDN", fqdn),
+        ("IP Lokal", local_ip),
+        ("Sistem Operasi", os_info),
+        ("Arsitektur", platform.machine()),
+        ("Versi Python", platform.python_version()),
+    ]
 
+    lebar_kunci = max(len(k) for k, _ in data)
+    lebar_nilai = max(len(v) for _, v in data)
+    judul = "INFORMASI JARINGAN LOKAL"
+    lebar_kotak = max(lebar_kunci + lebar_nilai + 5, len(judul) + 6)
+    lebar_nilai = lebar_kotak - lebar_kunci - 5
 
-if __name__ == "__main__":
-    tampilkan_info_jaringan()
-    
+    print(f"{Warna.CYAN}{Warna.TEBAL}╔{'═' * lebar_kotak}╗")
+    print(f"║{judul.center(lebar_kotak)}║")
+    print(f"╠{'═' * lebar_kotak}╣")
+    for kunci, nilai in data:
+        print(
+            f"║{Warna.RESET} {Warna.HIJAU}{kunci:<{lebar_kunci}}{Warna.RESET} : "
+            f"{nilai:<{lebar_nilai}}{Warna.CYAN} ║"
+        )
+    print(f"╚{'═' * lebar_kotak}╝{Warna.RESET}")
