@@ -38,4 +38,4 @@ def buat_laporan():
 
 
 if __name__ == "__main__":
-    buat_laporan()
+    buat_laporan(

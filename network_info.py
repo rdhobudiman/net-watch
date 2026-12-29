@@ -56,4 +56,4 @@ def tampilkan_info():
 
 
 if __name__ == "__main__":
-    tampilkan_info()
+    tampilkan_info(
